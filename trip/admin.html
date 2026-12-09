@@ -46,7 +46,7 @@ input,select,textarea{display:block;width:100%;margin-top:4px;font:400 16px Figt
 
 <div id="app" hidden>
 <div class="top"><div class="wrap"><h1 style="font-size:24px">Trip admin</h1>
- <nav><a href="#add">Add</a><a href="#list">Options</a><a href="#dates">Dates</a><a href="#page">Page text</a><a href="#votes">Votes</a><a href="#pwd">Password</a><a href="./" target="_blank" rel="noopener">View page ↗</a></nav></div></div>
+ <nav><a href="#add">Add</a><a href="#list">Options</a><a href="#dates">Dates</a><a href="#page">Page text</a><a href="#votes">Votes</a><a href="#tpwd">Passwords</a><a href="./" target="_blank" rel="noopener">View page ↗</a></nav></div></div>
 <div class="wrap">
 
 <section id="add">
@@ -95,6 +95,10 @@ input,select,textarea{display:block;width:100%;margin-top:4px;font:400 16px Figt
  <button class="btn solid" style="margin-top:12px" type="submit">Save text</button><div class="msg" id="smsg" role="status"></div></form></section>
 
 <section id="votes"><h2>Votes</h2><p class="note" id="vsum"></p><div id="voteList"></div></section>
+
+<section id="tpwd"><h2>Family trip password</h2><p class="note">The password the family types on the front page. Changing it signs everyone out until they enter the new one.</p>
+ <form class="box" id="tf"><label>New trip password (6+ characters)<input id="tp" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+ <button class="btn solid" style="margin-top:12px" type="submit">Change trip password</button><div class="msg" id="tmsg" role="status"></div></form></section>
 
 <section id="pwd"><h2>Change admin password</h2><form class="box" id="pf"><div class="g2"><label>New password (10+ characters)<input type="password" id="np" autocomplete="new-password"></label><label>Repeat it<input type="password" id="np2" autocomplete="new-password"></label></div>
  <button class="btn solid" style="margin-top:12px" type="submit">Change password</button><div class="msg" id="pmsg" role="status"></div></form>
@@ -233,6 +237,8 @@ function renderVotes(){
  $("#voteList").innerHTML=v.map(b=>`<div class="item"><div class="info"><b>${esc(b.name)}</b><span>${esc(b.attending)} · party of ${esc(b.party)} · ${esc((b.picks||[]).map(id=>T[id]||"?").join(", ")||"no picks")}${b.note?" · “"+esc(b.note)+"”":""}</span></div><div class="act"><button class="btn sm danger" data-n="${esc(b.name)}">Remove</button></div></div>`).join("");
 }
 $("#voteList").addEventListener("click",async e=>{const b=e.target.closest("button[data-n]");if(!b||!confirm("Remove this vote?"))return;try{await rpc("admin_remove_ballot",{p_pw:PW,p_name:b.dataset.n});await refresh()}catch(x){alert("Couldn't do that.")}});
+$("#tf").addEventListener("submit",async e=>{e.preventDefault();const v=$("#tp").value;if(v.length<6){say("#tmsg","Use at least 6 characters.","err");return}
+ try{const r=await rpc("admin_set_trip_password",{p_pw:PW,p_new:v});if(!r.ok)throw new Error(r.error);$("#tp").value="";say("#tmsg","Trip password changed. Share the new one with the family.","ok")}catch(x){say("#tmsg",x.message==="too_short"?"Use at least 6 characters.":errText(x.message),"err")}});
 $("#pf").addEventListener("submit",async e=>{e.preventDefault();const a=$("#np").value;if(a!==$("#np2").value){say("#pmsg","The two passwords don't match.","err");return}
  try{const r=await rpc("admin_set_password",{p_pw:PW,p_new:a});if(!r.ok)throw new Error(r.error==="too_short"?"too_short":r.error);PW=a;try{sessionStorage.setItem("trip_pw",a)}catch(e){}$("#np").value=$("#np2").value="";say("#pmsg","Password changed. Use the new one next time.","ok")}catch(x){say("#pmsg",x.message==="too_short"?"Use at least 10 characters.":errText(x.message),"err")}});
 

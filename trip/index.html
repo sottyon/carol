@@ -58,14 +58,34 @@ label.f{display:block;font-weight:700;margin:0 0 14px}label.f input,label.f text
 .bar2{height:14px;background:var(--surface);border-radius:999px;margin-top:6px;overflow:hidden}.bar2 i{display:block;height:100%;background:var(--gold);border-radius:999px;transition:width .6s}.row.lead .bar2 i{background:var(--leaf)}
 .who{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}.who li{border-bottom:1px solid var(--line);padding-bottom:8px}.who .q{color:var(--muted);font-size:14px;overflow-wrap:anywhere}.tag{font-size:12px;background:var(--surface);border-radius:999px;padding:2px 8px;margin-left:6px}
 footer{padding:28px 0 40px;text-align:center}
+#gate{min-height:100vh;display:grid;align-items:center;background:var(--surface);padding:32px 0}
+#gate .eighty{margin-bottom:6px}
+#gate form{background:var(--bg);border:2px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,28px);max-width:440px;margin-top:22px}
+#gate form label{display:block;font-weight:700;margin:0 0 14px}
+#gate form input{display:block;width:100%;margin-top:6px;font:400 16px Figtree,sans-serif;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.out{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:500 14px Figtree,sans-serif;padding:8px 0;min-height:40px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
+<main id="gate"><div class="wrap">
+ <div class="eighty">80</div>
+ <h1>Carol's 80th birthday trip</h1>
+ <p class="lede">Family only. Enter your first name and the trip password to see the plans and vote.</p>
+ <form id="gf" novalidate>
+  <label>Your first name<input id="g_name" autocomplete="given-name" maxlength="40" placeholder="e.g. Stacey"></label>
+  <label>Trip password<input id="g_pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <button class="btn solid" type="submit" id="g_go" style="width:100%">Enter</button>
+  <div class="msg" id="g_msg" role="status" aria-live="polite"></div>
+ </form>
+</div></main>
+
+<div id="site" hidden>
 <header><div class="wrap">
  <div class="eighty">80</div>
  <h1 id="headline">Carol's 80th birthday trip</h1>
  <p class="lede" id="intro">Loading…</p>
+ <p class="note" style="margin-top:10px">Signed in as <b id="who_me"></b> · <button class="out" id="signout" type="button">Not you? Sign out</button></p>
  <ol class="steps"><li><b>1</b> Look at the options</li><li><b>2</b> Rank your favorites</li><li><b>3</b> Tick your dates</li><li><b>4</b> Send your vote</li></ol>
 </div></header>
 
@@ -87,7 +107,7 @@ footer{padding:28px 0 40px;text-align:center}
  <p class="lede">One vote per person or household. Come back on this same phone or computer to change it.</p>
  <form class="ballot" id="ballot" novalidate>
   <div>
-   <label class="f">Your name<input id="name" autocomplete="name" maxlength="60" placeholder="e.g. Aunt Stacey"></label>
+   <label class="f">Name on your vote<input id="name" autocomplete="off" maxlength="60" placeholder="e.g. Stacey"><span class="note" style="font-weight:400;display:block;margin-top:4px">If another family member shares your first name, add a last initial (e.g. "Stacey T").</span></label>
    <div class="f" style="font-weight:700;margin-bottom:14px">Are you coming?
     <div class="seg"><label><input type="radio" name="att" value="yes" checked><span>Count me in</span></label><label><input type="radio" name="att" value="maybe"><span>Maybe</span></label><label><input type="radio" name="att" value="no"><span>Can't make it</span></label></div></div>
    <label class="f">How many in your group (including you)?<select id="party"></select></label>
@@ -111,6 +131,7 @@ footer{padding:28px 0 40px;text-align:center}
  </div>
 </div></section>
 <footer><div class="wrap note">Prices are estimates from listings and change often. Please confirm before booking.</div></footer>
+</div>
 
 <script>
 {
@@ -125,7 +146,26 @@ let token=store.get("token");if(!token){token=uuid();store.set("token",token)}
 let st=Object.assign({name:"",att:"yes",party:1,note:"",picks:[],dates:[]},store.get("draft")||{});
 const save=()=>store.set("draft",st);
 let C={settings:{},options:[],dates:[]};
+let KEY=store.get("key")||"",FIRST=store.get("first")||"",timer=null;
 const stays=()=>C.options.filter(o=>o.kind!=="flight");
+const cap=s=>s.replace(/\s+/g," ").trim().replace(/^./,c=>c.toUpperCase());
+function showGate(msgText){clearInterval(timer);timer=null;$("#site").hidden=true;$("#gate").hidden=false;$("#g_name").value=FIRST;$("#g_pw").value="";const m=$("#g_msg");m.textContent=msgText||"";m.className="msg"+(msgText?" err":"")}
+const fitName=()=>{if(!st.name||!st.name.toLowerCase().startsWith(FIRST.toLowerCase()))st.name=FIRST;$("#name").value=st.name;save()};
+function showSite(){$("#gate").hidden=true;$("#site").hidden=false;$("#who_me").textContent=FIRST;fitName();window.scrollTo(0,0)}
+function signOut(why){KEY="";store.set("key","");showGate(why)}
+$("#signout").addEventListener("click",()=>{FIRST="";store.set("first","");signOut("")});
+$("#gf").addEventListener("submit",async e=>{
+ e.preventDefault();const name=cap($("#g_name").value),pw=$("#g_pw").value;const m=$("#g_msg");
+ if(!name){m.textContent="Please type your first name.";m.className="msg err";$("#g_name").focus();return}
+ if(!pw){m.textContent="Please type the trip password.";m.className="msg err";$("#g_pw").focus();return}
+ const b=$("#g_go");b.disabled=true;m.textContent="Checking…";m.className="msg";
+ try{const r=await rpc("trip_login",{p_key:pw});
+  if(!r.ok){m.textContent="That password isn't right. Check with the family and try again.";m.className="msg err";b.disabled=false;$("#g_pw").select();return}
+  KEY=pw;FIRST=name;store.set("key",KEY);store.set("first",FIRST);
+  showSite();enter();
+ }catch(err){m.textContent="Couldn't reach the server. Check your internet and try again.";m.className="msg err"}
+ b.disabled=false;
+});
 const fmtD=s=>{if(!s)return"";const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return esc(s);return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
 const money=(n,c)=>{const v=Number(n);if(!isFinite(v)||v<=0)return"";try{return v.toLocaleString("en-US",{style:"currency",currency:c||"USD",maximumFractionDigits:0})}catch(e){return"$"+Math.round(v)}};
 const unit={pp:"per person",total:"total",night:"per night"};
@@ -183,7 +223,8 @@ $("#ballot").addEventListener("submit",async e=>{
  if(!name){msg("Please type your name first.","err");$("#name").focus();return}
  if(st.att!=="no"&&stays().length&&!st.picks.length){msg("Pick at least one option above (or choose \"Can't make it\").","err");return}
  const btn=$("#send");btn.disabled=true;msg("Sending…");
- try{const res=await rpc("submit_ballot",{p_name:name,p_token:token,p_picks:st.picks,p_dates:st.dates,p_attending:st.att,p_party:st.party,p_note:st.note});
+ try{const res=await rpc("trip_submit",{p_key:KEY,p_name:name,p_token:token,p_picks:st.picks,p_dates:st.dates,p_attending:st.att,p_party:st.party,p_note:st.note});
+  if(res==="bad_key"){btn.disabled=false;signOut("The trip password changed. Please enter the new one.");return}
   if(res==="created")msg("Thank you! Your vote is in.","ok");else if(res==="updated")msg("Your vote has been updated.","ok");
   else if(res==="name_taken")msg("Someone already voted with that name on another device. Add a last initial (e.g. \"Stacey T\").","err");
   else msg("Something looked off. Please check your entries and try again.","err");
@@ -194,7 +235,7 @@ $("#ballot").addEventListener("submit",async e=>{
 
 function bars(rows,max,lead){return rows.map((r,i)=>`<div class="row${i===lead&&r.v>0?" lead":""}"><div class="t"><span>${esc(r.label)}</span><span>${esc(r.right)}</span></div><div class="bar2"><i style="width:${max?Math.round(r.v/max*100):0}%"></i></div></div>`).join("")||`<p class="note">Nothing to show yet.</p>`}
 async function loadVotes(){
- let data;try{data=await rpc("get_ballots")}catch(e){$("#sum").textContent="Couldn't load results right now. Try Refresh.";return}
+ let data;try{const r=await rpc("trip_ballots",{p_key:KEY});if(!r.ok){signOut("The trip password changed. Please enter the new one.");return}data=r.ballots||[]}catch(e){$("#sum").textContent="Couldn't load results right now. Try Refresh.";return}
  const going=data.filter(b=>b.attending!=="no"),trav=going.reduce((a,b)=>a+(b.party_size||1),0);
  $("#sum").textContent=data.length?`${data.length} ${data.length===1?"vote":"votes"} so far · about ${trav} ${trav===1?"traveler":"travelers"} interested`:"No votes yet. Be the first!";
  const pts=stays().map(o=>{let p=0,f=0;data.forEach(b=>{const i=(b.picks||[]).indexOf(o.id);if(i>-1){p+=3-i;if(!i)f++}});return{label:o.title||"Untitled",v:p,right:`${p} pts · ${f} first`}}).sort((a,b)=>b.v-a.v);
@@ -204,9 +245,14 @@ async function loadVotes(){
  const L={yes:"Coming",maybe:"Maybe",no:"Can't make it"};
  $("#who").innerHTML=data.length?data.map(b=>{const f=C.options.find(o=>o.id===(b.picks||[])[0]);return `<li><b>${esc(b.voter_name)}</b><span class="tag">${esc(L[b.attending]||"")}${b.party_size>1?" · party of "+esc(b.party_size):""}</span>${f?`<div class="q">Top pick: ${esc(f.title)}</div>`:""}${b.note?`<div class="q">“${esc(b.note)}”</div>`:""}</li>`}).join(""):`<li class="note">Votes will appear here.</li>`;
 }
-async function loadContent(){try{C=await rpc("get_content");C.options=C.options||[];C.dates=C.dates||[]}catch(e){$("#intro").textContent="Couldn't load the trip details. Please refresh in a moment.";return}renderAll();loadVotes()}
+async function loadContent(){try{const r=await rpc("trip_content",{p_key:KEY});if(!r.ok){signOut("The trip password changed. Please enter the new one.");return}C=r;C.options=C.options||[];C.dates=C.dates||[]}catch(e){$("#intro").textContent="Couldn't load the trip details. Please refresh in a moment.";return}renderAll();loadVotes()}
 $("#refresh").addEventListener("click",loadContent);
-renderAll();loadContent();setInterval(loadVotes,30000);
+function enter(){renderAll();loadContent();clearInterval(timer);timer=setInterval(loadVotes,30000)}
+/* returning visitors on this device skip the gate; the saved password is re-checked every time */
+(async()=>{
+ if(!KEY||!FIRST){showGate("");return}
+ try{const r=await rpc("trip_login",{p_key:KEY});if(r.ok){showSite();enter()}else{signOut("The trip password changed. Please enter the new one.")}}catch(e){showSite();enter()}
+})();
 }
 </script>
 </body>
