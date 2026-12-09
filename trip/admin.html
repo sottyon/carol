@@ -46,8 +46,19 @@ input,select,textarea{display:block;width:100%;margin-top:4px;font:400 16px Figt
 
 <div id="app" hidden>
 <div class="top"><div class="wrap"><h1 style="font-size:24px">Trip admin</h1>
- <nav><a href="#add">Add</a><a href="#list">Options</a><a href="#dates">Dates</a><a href="#page">Page text</a><a href="#votes">Votes</a><a href="#tpwd">Passwords</a><a href="./" target="_blank" rel="noopener">View page ↗</a></nav></div></div>
+ <nav><a href="#locs">Destinations</a><a href="#add">Add stay/flight</a><a href="#list">Options</a><a href="#dates">Dates</a><a href="#page">Page text</a><a href="#votes">Votes</a><a href="#tpwd">Passwords</a><a href="./" target="_blank" rel="noopener">View page ↗</a></nav></div></div>
 <div class="wrap">
+
+<section id="locs">
+ <h2 id="locTitle">Destinations</h2>
+ <p class="note">Each destination becomes a tile on the family page. Stays and flights you add below are attached to a destination. Use the 3-letter airport code (e.g. SJU for San Juan) so Google Flights searches work.</p>
+ <form class="box" id="lf2" novalidate>
+  <div class="g3"><label>Name<input id="lname" maxlength="60" placeholder="Puerto Rico"></label><label>Airport code<input id="lairport" maxlength="4" placeholder="SJU" autocapitalize="characters"></label><label>People sharing a stay (default)<input id="lgroup" inputmode="numeric" placeholder="10"></label></div>
+  <div class="g2" style="margin-top:12px"><label>One-line tagline<input id="ltag" maxlength="100" placeholder="Beaches, rainforest and Old San Juan"></label><label>Photo link (https)<input id="limage" type="url" placeholder="https://…"></label></div>
+  <label style="margin-top:12px">Description<textarea id="ldesc" rows="3" maxlength="600"></textarea></label>
+  <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn solid" type="submit" id="saveLoc">Add destination</button><button class="btn" type="button" id="clearLoc">Clear</button></div><div class="msg" id="lmsg2" role="status"></div></form>
+ <div id="locList"></div>
+</section>
 
 <section id="add">
  <h2 id="formTitle">Add a stay or flight</h2>
@@ -55,14 +66,15 @@ input,select,textarea{display:block;width:100%;margin-top:4px;font:400 16px Figt
  <div class="paste"><input id="url" type="url" placeholder="https://www.airbnb.com/rooms/…" inputmode="url"><button class="btn solid" id="read" type="button">Read link</button></div>
  <div class="msg" id="rmsg" role="status"></div>
  <form class="box" id="of" novalidate>
-  <div class="g3">
+  <label>Destination<select id="loc"></select></label>
+  <div class="g3" style="margin-top:12px">
    <label>Type<select id="kind"><option value="lodging">Stay (Airbnb / hotel / resort)</option><option value="flight">Flight</option></select></label>
    <label>Name / title<input id="title" maxlength="120"></label>
    <label>Site<input id="source" maxlength="40" placeholder="Airbnb, Hyatt, Costco Travel…"></label>
   </div>
   <div class="g3" style="margin-top:12px">
    <label>Price (number)<input id="price" inputmode="decimal" placeholder="e.g. 1474"></label>
-   <label>Price is…<select id="priceUnit"><option value="pp">per person</option><option value="total">total for the group</option><option value="night">per night</option></select></label>
+   <label id="unitWrap">Price is…<select id="priceUnit"><option value="pp">per person</option><option value="total">total for the stay (whole group)</option><option value="night">per night (whole place)</option><option value="room">per room per night (hotel)</option></select></label>
    <label>Price note<input id="priceNote" maxlength="80" placeholder="e.g. incl. flights"></label>
   </div>
   <div id="fl" hidden><div class="g4" style="margin-top:12px">
@@ -131,19 +143,54 @@ $("#out").addEventListener("click",()=>{PW="";try{sessionStorage.removeItem("tri
 
 async function refresh(){
  const a=await rpc("admin_get_all",{p_pw:PW});if(!a.ok)throw new Error(a.error);D=a;
- const c=await rpc("get_content");settings=c.settings||{};$("#s_head").value=settings.headline||"";$("#s_intro").value=settings.intro||"";
- renderOpts();renderDates();renderVotes();
+ settings=a.settings||{};$("#s_head").value=settings.headline||"";$("#s_intro").value=settings.intro||"";
+ D.locations=D.locations||[];fillLocSelect();renderLocs();renderOpts();renderDates();renderVotes();
 }
+const locName=id=>{const l=(D.locations||[]).find(x=>x.id===id);return l?l.name:""};
+function fillLocSelect(){const s=$("#loc"),cur=s.value,act=D.locations.filter(l=>!l.removed);
+ s.innerHTML=act.length?act.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join(""):`<option value="">Add a destination first</option>`;
+ if(act.some(l=>l.id===cur))s.value=cur}
+
+/* ---------- destinations ---------- */
+let editLoc=null;
+function clearLoc(){editLoc=null;["lname","lairport","lgroup","ltag","limage","ldesc"].forEach(k=>$("#"+k).value="");$("#saveLoc").textContent="Add destination";$("#locTitle").textContent="Destinations";say("#lmsg2","")}
+$("#clearLoc").addEventListener("click",clearLoc);
+$("#lf2").addEventListener("submit",async e=>{
+ e.preventDefault();const name=$("#lname").value.trim();if(!name){say("#lmsg2","Please add a destination name.","err");$("#lname").focus();return}
+ const ap=$("#lairport").value.trim().toUpperCase();if(ap&&!/^[A-Z]{3}$/.test(ap)){say("#lmsg2","Airport code should be 3 letters, like SJU.","err");return}
+ const data={name};if(ap)data.airport=ap;const g=parseFloat($("#lgroup").value);if(g>0)data.groupSize=Math.round(g);
+ if($("#ltag").value.trim())data.tagline=$("#ltag").value.trim();if($("#ldesc").value.trim())data.description=$("#ldesc").value.trim();if(https($("#limage").value.trim()))data.image=$("#limage").value.trim();
+ const old=editLoc&&D.locations.find(x=>x.id===editLoc);const sort=old?old.sort:(D.locations.reduce((m,x)=>Math.max(m,x.sort||0),0)+1);
+ try{const r=await rpc("admin_save_location",{p_pw:PW,p_id:editLoc,p_sort:sort,p_data:data});if(!r.ok)throw new Error(r.error);
+  say("#lmsg2","Saved! It's a tile on the page now.","ok");const wasNew=!editLoc;clearLoc();await refresh();if(wasNew&&r.id)$("#loc").value=r.id}catch(x){say("#lmsg2",errText(x.message),"err")}
+});
+function renderLocs(){
+ $("#locList").innerHTML=D.locations.length?D.locations.map((l,i)=>{const n=D.options.filter(o=>o.loc===l.id&&!o.removed).length;
+  return `<div class="item${l.removed?" off":""}">${https(l.image)?`<img src="${esc(l.image)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">`:`<div class="th"></div>`}
+  <div class="info"><b>${esc(l.name)}</b><span>${esc([l.airport,l.tagline,n+" option"+(n==1?"":"s")].filter(Boolean).join(" · "))}${l.removed?" · hidden":""}</span></div>
+  <div class="act"><button class="btn sm" data-a="up" data-i="${i}" aria-label="Move up">↑</button><button class="btn sm" data-a="dn" data-i="${i}" aria-label="Move down">↓</button><button class="btn sm" data-a="edit" data-i="${i}">Edit</button>
+  <button class="btn sm ${l.removed?"":"danger"}" data-a="${l.removed?"restore":"remove"}" data-i="${i}">${l.removed?"Restore":"Remove"}</button></div></div>`}).join(""):`<div class="note" style="margin-top:12px">No destinations yet. Add the first one above, for example Puerto Rico.</div>`;
+}
+$("#locList").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-a]");if(!b)return;const i=+b.dataset.i,l=D.locations[i];if(!l)return;
+ try{
+  if(b.dataset.a==="edit"){editLoc=l.id;$("#lname").value=l.name||"";$("#lairport").value=l.airport||"";$("#lgroup").value=l.groupSize||"";$("#ltag").value=l.tagline||"";$("#limage").value=l.image||"";$("#ldesc").value=l.description||"";$("#saveLoc").textContent="Save changes";$("#locTitle").textContent="Edit: "+l.name;$("#lf2").scrollIntoView({behavior:"smooth",block:"center"})}
+  else if(b.dataset.a==="remove"||b.dataset.a==="restore"){await rpc("admin_remove_location",{p_pw:PW,p_id:l.id,p_removed:b.dataset.a==="remove"});await refresh()}
+  else{const j=b.dataset.a==="up"?i-1:i+1;if(!D.locations[j])return;
+   const re=D.locations.map((x,k)=>({...x,sort:k+1}));[re[i].sort,re[j].sort]=[re[j].sort,re[i].sort];
+   for(const x of [re[i],re[j]]){const {id,sort,removed,...data}=x;await rpc("admin_save_location",{p_pw:PW,p_id:id,p_sort:sort,p_data:data})}await refresh()}
+ }catch(x){alert("Couldn't do that: "+x.message)}
+});
 const money=(n,c)=>{const v=Number(n);return v>0?v.toLocaleString("en-US",{style:"currency",currency:c||"USD",maximumFractionDigits:0}):""};
 
 /* ---------- options ---------- */
 const F=["title","source","price","priceNote","from","to","depart","return","airline","location","checkin","checkout","rating","bedrooms","baths","guests","image","description"];
 function fillForm(o){
- $("#kind").value=o.kind==="flight"?"flight":"lodging";$("#priceUnit").value=o.priceUnit||"pp";
+ $("#kind").value=o.kind==="flight"?"flight":"lodging";$("#priceUnit").value=o.priceUnit||"pp";if(o.loc&&[...$("#loc").options].some(x=>x.value===o.loc))$("#loc").value=o.loc;
  F.forEach(k=>{const el=$("#"+k);if(el)el.value=o[k]!=null?o[k]:""});
  $("#highlights").value=(o.highlights||[]).join("\n");kindUI();
 }
-function kindUI(){const f=$("#kind").value==="flight";$("#fl").hidden=!f;$("#lo").hidden=f}
+function kindUI(){const f=$("#kind").value==="flight";$("#fl").hidden=!f;$("#lo").hidden=f;$("#unitWrap").hidden=f;if(f)$("#priceUnit").value="pp"}
 $("#kind").addEventListener("change",kindUI);
 function clearForm(){editId=null;fillForm({});$("#url").value="";$("#formTitle").textContent="Add a stay or flight";$("#saveOpt").textContent="Save to the page";say("#omsg","");say("#rmsg","")}
 $("#clearOpt").addEventListener("click",clearForm);
@@ -172,7 +219,8 @@ $("#read").addEventListener("click",async()=>{
 $("#of").addEventListener("submit",async e=>{
  e.preventDefault();const kind=$("#kind").value;const title=$("#title").value.trim();
  if(!title){say("#omsg","Please add a name or title.","err");$("#title").focus();return}
- const o={kind,title,priceUnit:$("#priceUnit").value};
+ const loc=$("#loc").value;if(!loc){say("#omsg","Add a destination first (in the Destinations section above).","err");return}
+ const o={kind,title,loc,priceUnit:kind==="flight"?"pp":$("#priceUnit").value};
  const n=k=>{const v=String($("#"+k).value).replace(/[^0-9.]/g,"");return v===""?null:Number(v)};
  const t=k=>$("#"+k).value.trim();
  ["source","priceNote","description"].forEach(k=>{if(t(k))o[k]=t(k)});
@@ -190,7 +238,7 @@ $("#of").addEventListener("submit",async e=>{
 function renderOpts(){
  $("#optList").innerHTML=D.options.length?D.options.map((o,i)=>{const im=https(o.image);const p=money(o.price,o.currency);
   return `<div class="item${o.removed?" off":""}">${im?`<img src="${esc(im)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">`:`<div class="th"></div>`}
-  <div class="info"><b>${esc(o.title||"Untitled")}</b><span><span class="pill">${o.kind==="flight"?"Flight":"Stay"}</span>${esc([o.source,o.location||[o.from,o.to].filter(Boolean).join(" → "),p].filter(Boolean).join(" · "))}${o.removed?" · hidden":""}</span></div>
+  <div class="info"><b>${esc(o.title||"Untitled")}</b><span><span class="pill">${o.kind==="flight"?"Flight":"Stay"}</span><span class="pill">${esc(locName(o.loc)||"No destination")}</span>${esc([o.source,o.location||[o.from,o.to].filter(Boolean).join(" → "),p].filter(Boolean).join(" · "))}${o.removed?" · hidden":""}</span></div>
   <div class="act"><button class="btn sm" data-a="up" data-i="${i}" aria-label="Move up">↑</button><button class="btn sm" data-a="dn" data-i="${i}" aria-label="Move down">↓</button>
   <button class="btn sm" data-a="edit" data-i="${i}">Edit</button><button class="btn sm ${o.removed?"":"danger"}" data-a="${o.removed?"restore":"remove"}" data-i="${i}">${o.removed?"Restore":"Remove"}</button></div></div>`}).join(""):`<div class="note" style="margin-top:12px">No options yet. Paste a link above to add the first one. The public page shows a placeholder until then.</div>`;
 }
@@ -234,7 +282,7 @@ $("#sf").addEventListener("submit",async e=>{e.preventDefault();try{const r=awai
 function renderVotes(){
  const v=D.ballots;$("#vsum").textContent=v.length?`${v.length} ${v.length===1?"vote":"votes"}. Remove a vote only if it's a duplicate or a test. That person can vote again.`:"No votes yet.";
  const T=Object.fromEntries(D.options.map(o=>[o.id,o.title]));
- $("#voteList").innerHTML=v.map(b=>`<div class="item"><div class="info"><b>${esc(b.name)}</b><span>${esc(b.attending)} · party of ${esc(b.party)} · ${esc((b.picks||[]).map(id=>T[id]||"?").join(", ")||"no picks")}${b.note?" · “"+esc(b.note)+"”":""}</span></div><div class="act"><button class="btn sm danger" data-n="${esc(b.name)}">Remove</button></div></div>`).join("");
+ $("#voteList").innerHTML=v.map(b=>`<div class="item"><div class="info"><b>${esc(b.name)}</b><span>${esc(b.attending)} · party of ${esc(b.party)} · ${esc((b.locs||[]).map(id=>locName(id)||"?").join(" > ")||"no picks")}${b.origin?" · from "+esc(b.origin):""}${(b.picks||[]).length?" · stays: "+esc((b.picks||[]).map(id=>T[id]||"?").join(", ")):""}${b.note?" · “"+esc(b.note)+"”":""}</span></div><div class="act"><button class="btn sm danger" data-n="${esc(b.name)}">Remove</button></div></div>`).join("");
 }
 $("#voteList").addEventListener("click",async e=>{const b=e.target.closest("button[data-n]");if(!b||!confirm("Remove this vote?"))return;try{await rpc("admin_remove_ballot",{p_pw:PW,p_name:b.dataset.n});await refresh()}catch(x){alert("Couldn't do that.")}});
 $("#tf").addEventListener("submit",async e=>{e.preventDefault();const v=$("#tp").value;if(v.length<6){say("#tmsg","Use at least 6 characters.","err");return}
