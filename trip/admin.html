@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Trip Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--surface:#f6e6fe;--ink:#0e0c0d;--muted:#5a2a78;--green:#420460;--leaf:#fd91e8;--gold:#a311e8;--line:#e7befd;--on:#fff;--card:#fff;--bad:#c0262d}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0c0d;--surface:#2a0a3c;--ink:#fff;--muted:#e7befd;--green:#d9a0ff;--line:#420460;--on:#0e0c0d;--card:#1a1020;--bad:#ff8a8f}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;margin:0;color:var(--green);line-height:1.1}
+h2{font-size:28px}h3{font-size:20px}
+.wrap{max-width:980px;margin:0 auto;padding:0 18px}
+.top{background:var(--surface);padding:18px 0;position:sticky;top:0;z-index:5;border-bottom:2px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.top nav{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.top a{color:var(--green);font-weight:700;text-decoration:none;padding:8px 12px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}.top a:hover{background:var(--bg)}
+section{padding:28px 0;border-bottom:1px solid var(--line)}
+.btn{min-height:44px;padding:10px 18px;border-radius:999px;border:2px solid var(--green);background:transparent;color:var(--green);font:700 15px Figtree,sans-serif;cursor:pointer}
+.btn.solid{background:var(--green);color:var(--on)}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}.btn.danger{border-color:var(--bad);color:var(--bad)}.btn[disabled]{opacity:.55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+label{display:block;font-weight:700;font-size:14px}
+input,select,textarea{display:block;width:100%;margin-top:4px;font:400 16px Figtree,sans-serif;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.g2,.g3,.g4{grid-template-columns:1fr 1fr}}@media(max-width:440px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.box{background:var(--surface);border-radius:16px;padding:18px;margin-top:14px}
+.paste{display:flex;gap:10px;flex-wrap:wrap}.paste input{flex:1 1 260px;margin:0}
+.msg{min-height:22px;margin-top:8px;font-weight:700}.msg.ok{color:var(--gold)}.msg.err{color:var(--bad)}.msg.warn{color:var(--muted);font-weight:500}
+.item{display:flex;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px;margin-top:10px}
+.item.off{opacity:.5}.item img,.item .th{width:84px;height:60px;object-fit:cover;border-radius:8px;flex:none;background:var(--surface)}
+.item .info{flex:1;min-width:0}.item .info b{display:block;overflow-wrap:anywhere}.item .info span{font-size:13px;color:var(--muted)}
+.item .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.note{font-size:13px;color:var(--muted)}
+.login{max-width:420px;margin:12vh auto;padding:0 18px}
+.pill{display:inline-block;font-size:12px;background:var(--surface);border-radius:999px;padding:2px 8px;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="login" id="login">
+ <h1>Trip admin</h1><p class="note">Enter the admin password to manage the stays, flights and dates.</p>
+ <form id="lf" class="box"><label>Password<input type="password" id="pw" autocomplete="current-password"></label>
+ <button class="btn solid" style="width:100%;margin-top:12px" type="submit">Sign in</button><div class="msg" id="lmsg" role="status"></div></form>
+</div>
+
+<div id="app" hidden>
+<div class="top"><div class="wrap"><h1 style="font-size:24px">Trip admin</h1>
+ <nav><a href="#add">Add</a><a href="#list">Options</a><a href="#dates">Dates</a><a href="#page">Page text</a><a href="#votes">Votes</a><a href="#pwd">Password</a><a href="./" target="_blank" rel="noopener">View page ↗</a></nav></div></div>
+<div class="wrap">
+
+<section id="add">
+ <h2 id="formTitle">Add a stay or flight</h2>
+ <p class="note">Paste a link from Airbnb, a hotel or resort, or a flight search. We'll read the page and fill in what we can. Always check the details before saving. Some sites block automatic reading, so you may need to type a few fields.</p>
+ <div class="paste"><input id="url" type="url" placeholder="https://www.airbnb.com/rooms/…" inputmode="url"><button class="btn solid" id="read" type="button">Read link</button></div>
+ <div class="msg" id="rmsg" role="status"></div>
+ <form class="box" id="of" novalidate>
+  <div class="g3">
+   <label>Type<select id="kind"><option value="lodging">Stay (Airbnb / hotel / resort)</option><option value="flight">Flight</option></select></label>
+   <label>Name / title<input id="title" maxlength="120"></label>
+   <label>Site<input id="source" maxlength="40" placeholder="Airbnb, Hyatt, Costco Travel…"></label>
+  </div>
+  <div class="g3" style="margin-top:12px">
+   <label>Price (number)<input id="price" inputmode="decimal" placeholder="e.g. 1474"></label>
+   <label>Price is…<select id="priceUnit"><option value="pp">per person</option><option value="total">total for the group</option><option value="night">per night</option></select></label>
+   <label>Price note<input id="priceNote" maxlength="80" placeholder="e.g. incl. flights"></label>
+  </div>
+  <div id="fl" hidden><div class="g4" style="margin-top:12px">
+   <label>From<input id="from" maxlength="40" placeholder="MIA"></label><label>To<input id="to" maxlength="40" placeholder="SJU"></label>
+   <label>Depart<input id="depart" type="date"></label><label>Return<input id="return" type="date"></label></div>
+   <label style="margin-top:12px">Airline<input id="airline" maxlength="60"></label></div>
+  <div id="lo"><div class="g4" style="margin-top:12px">
+   <label>Location<input id="location" maxlength="80" placeholder="City, region"></label><label>Check-in<input id="checkin" type="date"></label>
+   <label>Check-out<input id="checkout" type="date"></label><label>Rating<input id="rating" inputmode="decimal" placeholder="4.8"></label></div>
+   <div class="g4" style="margin-top:12px"><label>Bedrooms<input id="bedrooms" inputmode="numeric"></label><label>Baths<input id="baths" inputmode="decimal"></label>
+   <label>Sleeps<input id="guests" inputmode="numeric"></label><label>Photo link (https)<input id="image" type="url"></label></div></div>
+  <label style="margin-top:12px">Short description<textarea id="description" rows="3" maxlength="600"></textarea></label>
+  <label style="margin-top:12px">Highlights (one per line)<textarea id="highlights" rows="4" placeholder="Heated pool&#10;Steps to the beach"></textarea></label>
+  <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn solid" type="submit" id="saveOpt">Save to the page</button><button class="btn" type="button" id="clearOpt">Clear form</button></div>
+  <div class="msg" id="omsg" role="status"></div>
+ </form>
+</section>
+
+<section id="list"><h2>Options on the page</h2><p class="note">Use the arrows to change the order. "Remove" hides an option from the page; you can restore it later.</p><div id="optList"></div></section>
+
+<section id="dates"><h2>Date options</h2>
+ <form class="box" id="df" novalidate><div class="g4">
+  <label>Start<input id="dstart" type="date"></label><label>End<input id="dend" type="date"></label>
+  <label>Label (optional)<input id="dlabel" maxlength="80" placeholder="Auto from dates"></label><label>Note<input id="dsub" maxlength="120" placeholder="e.g. Memorial Day weekend"></label></div>
+  <div style="margin-top:12px;display:flex;gap:10px"><button class="btn solid" type="submit" id="saveDate">Add date option</button><button class="btn" type="button" id="clearDate">Clear</button></div><div class="msg" id="dmsg" role="status"></div></form>
+ <div id="dateList"></div></section>
+
+<section id="page"><h2>Page text</h2><form class="box" id="sf"><label>Headline<input id="s_head" maxlength="100"></label>
+ <label style="margin-top:12px">Intro<textarea id="s_intro" rows="3" maxlength="400"></textarea></label>
+ <button class="btn solid" style="margin-top:12px" type="submit">Save text</button><div class="msg" id="smsg" role="status"></div></form></section>
+
+<section id="votes"><h2>Votes</h2><p class="note" id="vsum"></p><div id="voteList"></div></section>
+
+<section id="pwd"><h2>Change admin password</h2><form class="box" id="pf"><div class="g2"><label>New password (10+ characters)<input type="password" id="np" autocomplete="new-password"></label><label>Repeat it<input type="password" id="np2" autocomplete="new-password"></label></div>
+ <button class="btn solid" style="margin-top:12px" type="submit">Change password</button><div class="msg" id="pmsg" role="status"></div></form>
+ <p style="margin-top:18px"><button class="btn" id="out" type="button">Sign out</button></p></section>
+</div></div>
+
+<script>
+{
+const SB_URL="https://uzjureyzsjtsjxrzvtqp.supabase.co";
+const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6anVyZXl6c2p0c2p4cnp2dHFwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MzQ0MzQsImV4cCI6MjExMjQxMDQzNH0.hchxGinWfH5qsVa-aBFoPztJ1_6gvJfgiTsI-lhUc7g";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const https=u=>typeof u==="string"&&/^https:\/\//i.test(u)?u:"";
+const say=(id,t,c)=>{const m=$(id);m.textContent=t;m.className="msg "+(c||"")};
+let PW="";try{PW=sessionStorage.getItem("trip_pw")||""}catch(e){}
+let D={options:[],dates:[],ballots:[]},editId=null,editDate=null,settings={};
+
+async function post(path,body){const r=await fetch(SB_URL+path,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});return{ok:r.ok,status:r.status,json:await r.json().catch(()=>null)}}
+const rpc=async(fn,b)=>{const r=await post("/rest/v1/rpc/"+fn,b);if(!r.ok)throw new Error("HTTP "+r.status);return r.json};
+const errText=e=>e==="locked"?"Too many wrong tries. Wait 15 minutes and try again.":e==="bad"?"That password isn't right.":"Something went wrong ("+e+").";
+
+async function login(pw){
+ const r=await rpc("admin_login",{p_pw:pw});
+ if(!r.ok)throw new Error(r.error||"bad");
+ PW=pw;try{sessionStorage.setItem("trip_pw",pw)}catch(e){}
+ $("#login").hidden=true;$("#app").hidden=false;await refresh();
+}
+$("#lf").addEventListener("submit",async e=>{e.preventDefault();say("#lmsg","Checking…");try{await login($("#pw").value)}catch(x){say("#lmsg",x.message==="locked"||x.message==="bad"?errText(x.message):"Couldn't reach the server.","err")}});
+$("#out").addEventListener("click",()=>{PW="";try{sessionStorage.removeItem("trip_pw")}catch(e){}location.reload()});
+
+async function refresh(){
+ const a=await rpc("admin_get_all",{p_pw:PW});if(!a.ok)throw new Error(a.error);D=a;
+ const c=await rpc("get_content");settings=c.settings||{};$("#s_head").value=settings.headline||"";$("#s_intro").value=settings.intro||"";
+ renderOpts();renderDates();renderVotes();
+}
+const money=(n,c)=>{const v=Number(n);return v>0?v.toLocaleString("en-US",{style:"currency",currency:c||"USD",maximumFractionDigits:0}):""};
+
+/* ---------- options ---------- */
+const F=["title","source","price","priceNote","from","to","depart","return","airline","location","checkin","checkout","rating","bedrooms","baths","guests","image","description"];
+function fillForm(o){
+ $("#kind").value=o.kind==="flight"?"flight":"lodging";$("#priceUnit").value=o.priceUnit||"pp";
+ F.forEach(k=>{const el=$("#"+k);if(el)el.value=o[k]!=null?o[k]:""});
+ $("#highlights").value=(o.highlights||[]).join("\n");kindUI();
+}
+function kindUI(){const f=$("#kind").value==="flight";$("#fl").hidden=!f;$("#lo").hidden=f}
+$("#kind").addEventListener("change",kindUI);
+function clearForm(){editId=null;fillForm({});$("#url").value="";$("#formTitle").textContent="Add a stay or flight";$("#saveOpt").textContent="Save to the page";say("#omsg","");say("#rmsg","")}
+$("#clearOpt").addEventListener("click",clearForm);
+let urlKeep="";
+$("#read").addEventListener("click",async()=>{
+ const url=$("#url").value.trim();if(!/^https?:\/\//i.test(url)){say("#rmsg","Paste a full link starting with https://","err");return}
+ const b=$("#read");b.disabled=true;say("#rmsg","Reading the link… this can take up to 15 seconds.","warn");
+ try{
+  const r=await post("/functions/v1/link-reader",{password:PW,url});
+  if(!r.json||!r.json.ok){say("#rmsg",r.status===401?errText(r.json&&r.json.error):"Couldn't read that link ("+(r.json&&r.json.error||r.status)+"). You can fill the form by hand.","err");b.disabled=false;return}
+  const d=r.json.data||{};urlKeep=d.url||url;
+  const o={kind:d.kind||"lodging",priceUnit:"pp"};
+  F.forEach(k=>{if(d[k]!=null&&d[k]!=="")o[k]=d[k]});
+  o.title=o.title||d.name||"";
+  if(o.title)o.title=o.title.replace(/\s*[-–|·]\s*(Airbnb|Booking\.com|Expedia|Hotels\.com|Tripadvisor|Vrbo).*$/i,"").slice(0,120);
+  if(d.price){o.priceUnit=d.kind==="flight"?"pp":"night"}
+  o.highlights=(d.amenities||[]).slice(0,6);
+  const nights=d.checkin&&d.checkout?Math.round((new Date(d.checkout)-new Date(d.checkin))/864e5):0;
+  fillForm(o);
+  const got=Object.keys(o).filter(k=>o[k]!==""&&o[k]!=null&&k!=="kind"&&k!=="priceUnit").length;
+  const w=(r.json.warnings||[]).join(" ");
+  say("#rmsg",(got>1?`Filled in ${got} details. `:"Found very little. ")+w+(d.price?" Price came from the page: check whether it's per night or total.":" Add the price by hand."),got>1&&!w?"ok":"warn");
+ }catch(e){say("#rmsg","Couldn't reach the server. Check your internet and try again.","err")}
+ b.disabled=false;
+});
+$("#of").addEventListener("submit",async e=>{
+ e.preventDefault();const kind=$("#kind").value;const title=$("#title").value.trim();
+ if(!title){say("#omsg","Please add a name or title.","err");$("#title").focus();return}
+ const o={kind,title,priceUnit:$("#priceUnit").value};
+ const n=k=>{const v=String($("#"+k).value).replace(/[^0-9.]/g,"");return v===""?null:Number(v)};
+ const t=k=>$("#"+k).value.trim();
+ ["source","priceNote","description"].forEach(k=>{if(t(k))o[k]=t(k)});
+ if(n("price")!=null)o.price=n("price");
+ const u=editId?(D.options.find(x=>x.id===editId)||{}).url:(urlKeep||$("#url").value.trim());if(https(u))o.url=u;
+ if(kind==="flight"){["from","to","depart","return","airline"].forEach(k=>{if(t(k))o[k]=t(k)})}
+ else{["location","checkin","checkout"].forEach(k=>{if(t(k))o[k]=t(k)});["rating","bedrooms","baths","guests"].forEach(k=>{if(n(k)!=null)o[k]=n(k)});if(https(t("image")))o.image=t("image")}
+ const hl=$("#highlights").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,10);if(hl.length)o.highlights=hl;
+ const old=editId&&D.options.find(x=>x.id===editId);const sort=old?old.sort:(D.options.reduce((m,x)=>Math.max(m,x.sort||0),0)+1);
+ const b=$("#saveOpt");b.disabled=true;say("#omsg","Saving…");
+ try{const r=await rpc("admin_save_option",{p_pw:PW,p_id:editId,p_sort:sort,p_data:o});if(!r.ok)throw new Error(r.error);
+  say("#omsg","Saved! It's on the page now.","ok");clearForm();urlKeep="";await refresh();
+ }catch(x){say("#omsg",errText(x.message),"err")}b.disabled=false;
+});
+function renderOpts(){
+ $("#optList").innerHTML=D.options.length?D.options.map((o,i)=>{const im=https(o.image);const p=money(o.price,o.currency);
+  return `<div class="item${o.removed?" off":""}">${im?`<img src="${esc(im)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">`:`<div class="th"></div>`}
+  <div class="info"><b>${esc(o.title||"Untitled")}</b><span><span class="pill">${o.kind==="flight"?"Flight":"Stay"}</span>${esc([o.source,o.location||[o.from,o.to].filter(Boolean).join(" → "),p].filter(Boolean).join(" · "))}${o.removed?" · hidden":""}</span></div>
+  <div class="act"><button class="btn sm" data-a="up" data-i="${i}" aria-label="Move up">↑</button><button class="btn sm" data-a="dn" data-i="${i}" aria-label="Move down">↓</button>
+  <button class="btn sm" data-a="edit" data-i="${i}">Edit</button><button class="btn sm ${o.removed?"":"danger"}" data-a="${o.removed?"restore":"remove"}" data-i="${i}">${o.removed?"Restore":"Remove"}</button></div></div>`}).join(""):`<div class="note" style="margin-top:12px">No options yet. Paste a link above to add the first one. The public page shows a placeholder until then.</div>`;
+}
+$("#optList").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-a]");if(!b)return;const i=+b.dataset.i,o=D.options[i];if(!o)return;
+ try{
+  if(b.dataset.a==="edit"){editId=o.id;fillForm(o);$("#formTitle").textContent="Edit: "+(o.title||"");$("#saveOpt").textContent="Save changes";location.hash="#add";window.scrollTo({top:$("#add").offsetTop-70,behavior:"smooth"})}
+  else if(b.dataset.a==="remove"||b.dataset.a==="restore"){await rpc("admin_remove_option",{p_pw:PW,p_id:o.id,p_removed:b.dataset.a==="remove"});await refresh()}
+  else{const j=b.dataset.a==="up"?i-1:i+1,p=D.options[j];if(!p)return;
+   const re=D.options.map((x,k)=>({...x,sort:k+1}));[re[i].sort,re[j].sort]=[re[j].sort,re[i].sort];
+   for(const x of [re[i],re[j]]){const {id,sort,removed,...data}=x;await rpc("admin_save_option",{p_pw:PW,p_id:id,p_sort:sort,p_data:data})}
+   if(re[i].sort===re[j].sort){}await refresh()}
+ }catch(x){alert("Couldn't do that: "+x.message)}
+});
+
+/* ---------- dates ---------- */
+const nice=(s)=>{const m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+function autoLabel(a,b){const A=nice(a),B=nice(b);if(!A)return"";const f=(d,y)=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",...(y?{year:"numeric"}:{})});return B?`${f(A)} – ${f(B,1)}`:f(A,1)}
+$("#df").addEventListener("submit",async e=>{
+ e.preventDefault();const s=$("#dstart").value,en=$("#dend").value;let label=$("#dlabel").value.trim()||autoLabel(s,en);
+ if(!label){say("#dmsg","Add start/end dates or a label.","err");return}
+ if(s&&en&&en<s){say("#dmsg","End date is before the start date.","err");return}
+ const old=editDate&&D.dates.find(x=>x.id===editDate);const sort=old?old.sort:(D.dates.reduce((m,x)=>Math.max(m,x.sort||0),0)+1);
+ try{const r=await rpc("admin_save_date",{p_pw:PW,p_id:editDate,p_sort:sort,p_label:label,p_sub:$("#dsub").value.trim(),p_start:s||null,p_end:en||null});if(!r.ok)throw new Error(r.error);
+  say("#dmsg","Saved.","ok");clearDate();await refresh()}catch(x){say("#dmsg",errText(x.message),"err")}
+});
+function clearDate(){editDate=null;["dstart","dend","dlabel","dsub"].forEach(k=>$("#"+k).value="");$("#saveDate").textContent="Add date option"}
+$("#clearDate").addEventListener("click",()=>{clearDate();say("#dmsg","")});
+function renderDates(){
+ $("#dateList").innerHTML=D.dates.length?D.dates.map((d,i)=>`<div class="item${d.removed?" off":""}"><div class="info"><b>${esc(d.label)}</b><span>${esc(d.sub||"")}${d.removed?" · hidden":""}</span></div>
+  <div class="act"><button class="btn sm" data-a="edit" data-i="${i}">Edit</button><button class="btn sm ${d.removed?"":"danger"}" data-a="${d.removed?"restore":"remove"}" data-i="${i}">${d.removed?"Restore":"Remove"}</button></div></div>`).join(""):`<div class="note" style="margin-top:12px">No date options yet.</div>`;
+}
+$("#dateList").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-a]");if(!b)return;const d=D.dates[+b.dataset.i];if(!d)return;
+ try{if(b.dataset.a==="edit"){editDate=d.id;$("#dstart").value=d.start||"";$("#dend").value=d.end||"";$("#dlabel").value=d.label||"";$("#dsub").value=d.sub||"";$("#saveDate").textContent="Save changes";$("#df").scrollIntoView({behavior:"smooth",block:"center"})}
+ else{await rpc("admin_remove_date",{p_pw:PW,p_id:d.id,p_removed:b.dataset.a==="remove"});await refresh()}}catch(x){alert("Couldn't do that: "+x.message)}
+});
+
+/* ---------- text, votes, password ---------- */
+$("#sf").addEventListener("submit",async e=>{e.preventDefault();try{const r=await rpc("admin_save_settings",{p_pw:PW,p_data:{...settings,headline:$("#s_head").value.trim(),intro:$("#s_intro").value.trim()}});if(!r.ok)throw new Error(r.error);say("#smsg","Saved.","ok");await refresh()}catch(x){say("#smsg",errText(x.message),"err")}});
+function renderVotes(){
+ const v=D.ballots;$("#vsum").textContent=v.length?`${v.length} ${v.length===1?"vote":"votes"}. Remove a vote only if it's a duplicate or a test. That person can vote again.`:"No votes yet.";
+ const T=Object.fromEntries(D.options.map(o=>[o.id,o.title]));
+ $("#voteList").innerHTML=v.map(b=>`<div class="item"><div class="info"><b>${esc(b.name)}</b><span>${esc(b.attending)} · party of ${esc(b.party)} · ${esc((b.picks||[]).map(id=>T[id]||"?").join(", ")||"no picks")}${b.note?" · “"+esc(b.note)+"”":""}</span></div><div class="act"><button class="btn sm danger" data-n="${esc(b.name)}">Remove</button></div></div>`).join("");
+}
+$("#voteList").addEventListener("click",async e=>{const b=e.target.closest("button[data-n]");if(!b||!confirm("Remove this vote?"))return;try{await rpc("admin_remove_ballot",{p_pw:PW,p_name:b.dataset.n});await refresh()}catch(x){alert("Couldn't do that.")}});
+$("#pf").addEventListener("submit",async e=>{e.preventDefault();const a=$("#np").value;if(a!==$("#np2").value){say("#pmsg","The two passwords don't match.","err");return}
+ try{const r=await rpc("admin_set_password",{p_pw:PW,p_new:a});if(!r.ok)throw new Error(r.error==="too_short"?"too_short":r.error);PW=a;try{sessionStorage.setItem("trip_pw",a)}catch(e){}$("#np").value=$("#np2").value="";say("#pmsg","Password changed. Use the new one next time.","ok")}catch(x){say("#pmsg",x.message==="too_short"?"Use at least 10 characters.":errText(x.message),"err")}});
+
+kindUI();
+if(PW){login(PW).catch(()=>{PW="";try{sessionStorage.removeItem("trip_pw")}catch(e){}})}
+}
+</script>
+</body>
+</html>
