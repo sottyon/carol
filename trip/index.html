@@ -71,11 +71,12 @@ footer{padding:28px 0 40px;text-align:center}
 #gate form{background:var(--bg);border:2px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,28px);max-width:440px;margin-top:22px}#gate form label{display:block;font-weight:700;margin:0 0 14px}
 .out{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:500 14px Figtree,sans-serif;padding:8px 0;min-height:40px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <datalist id="airports"></datalist>
-<main id="gate"><div class="wrap">
+<main id="gate" hidden><div class="wrap">
  <div class="eighty">80</div>
  <h1>Carol's 80th birthday trip</h1>
  <p class="lede">Family only. Enter your first name and the trip password to see the plans and vote.</p>
@@ -180,7 +181,8 @@ async function rpc(fn,body){const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{m
 
 /* ---------- gate ---------- */
 const cap=s=>s.replace(/\s+/g," ").trim().replace(/^./,c=>c.toUpperCase());
-function showGate(t){clearInterval(timer);timer=null;$("#site").hidden=true;$("#gate").hidden=false;$("#g_name").value=FIRST;$("#g_pw").value="";const m=$("#g_msg");m.textContent=t||"";m.className="msg"+(t?" err":"")}
+function wipe(){C={settings:{},locations:[],options:[],dates:[]};sel="";["#tiles","#detail","#dateChips","#mine","#locRes","#stayRes","#dateRes","#who"].forEach(s=>{$(s).innerHTML=""});$("#detail").hidden=true;$("#sum").textContent="";$("#intro").textContent=""}
+function showGate(t){clearInterval(timer);timer=null;wipe();$("#site").hidden=true;$("#gate").hidden=false;$("#g_name").value=FIRST;$("#g_pw").value="";const m=$("#g_msg");m.textContent=t||"";m.className="msg"+(t?" err":"")}
 const fitName=()=>{if(!st.name||!st.name.toLowerCase().startsWith(FIRST.toLowerCase()))st.name=FIRST;$("#name").value=st.name;save()};
 function showSite(){$("#gate").hidden=true;$("#site").hidden=false;$("#who_me").textContent=FIRST;fitName();syncOrigin();window.scrollTo(0,0)}
 function signOut(why){KEY="";store.set("key","");showGate(why)}
