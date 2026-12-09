@@ -1,9 +1,10 @@
 # Carol's 80th: trip vote (`/trip/`)
 
-- `index.html` is the family page: browse options, rank picks, tick dates, vote, live results. No login.
-- `admin.html` is the password-protected editor: paste an Airbnb, hotel or flight link to auto-fill details, add date options, edit page text, review or remove votes, and change the admin password.
-- `supabase/functions/link-reader/` is the edge function that opens a pasted link and extracts details (title, photo, location, bedrooms, rating, dates, flight route). It checks the admin password before doing anything.
+- `index.html` is the family landing page. Visitors enter their first name and the family trip password, then browse options, rank picks, tick dates, vote and see live results. The site address (`/`) redirects here.
+- `admin.html` is the password-protected editor: paste an Airbnb, hotel or flight link to auto-fill details, add date options, edit page text, review or hide votes, and change the family trip password and the admin password.
+- `supabase/functions/link-reader/` is the edge function that opens a pasted link and extracts details. It checks the admin password before doing anything.
+- `../old-site.html` is the previous home page, kept for reference.
 
-All data lives in the dedicated Supabase project `carol-80th-trip` (separate from other projects). Tables are locked down; the pages talk only to password-checked or vote-only database functions. The publishable key in the HTML is meant to be public. The admin password is never stored in this repo (only a bcrypt hash in the database).
+All data lives in the dedicated Supabase project `carol-80th-trip`. Tables are locked down. The pages call only password-checked database functions (`trip_*` for the family, `admin_*` for the admin), so options, dates and votes are not readable without the trip password. Passwords are stored only as bcrypt hashes, never in this repo. The publishable key in the HTML is meant to be public.
 
 Some sites (Airbnb especially) block automatic reading. When that happens the link reader keeps whatever is in the link itself (dates, guest count) and the admin fills in the rest by hand.
